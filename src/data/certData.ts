@@ -477,7 +477,7 @@ export const NATIONAL_CERTS: readonly NationalCertItem[] = [
   },
   {
     slug: 'confectionery-technician',
-    name: '제과기능사 · 제빵기능사',
+    name: '제과기능사',
     shortAliases: ['제과', '제빵', '제과제빵'],
     tier: 'technician',
     tierLabel: '국가기술 · 상시기능사',
@@ -493,7 +493,7 @@ export const NATIONAL_CERTS: readonly NationalCertItem[] = [
   },
   {
     slug: 'computer-specialist-1',
-    name: '컴퓨터활용능력 1급 · 2급',
+    name: '컴퓨터활용능력 1급',
     shortAliases: ['컴활', '컴활1급', '컴활2급', '대한상의'],
     tier: 'office',
     tierLabel: '국가기술 · 상시사무',
@@ -544,7 +544,7 @@ export const NATIONAL_CERTS: readonly NationalCertItem[] = [
   },
   {
     slug: 'computerized-tax-accounting',
-    name: '전산세무 1·2급 / 전산회계 1·2급',
+    name: '전산세무 2급',
     shortAliases: ['전산세무', '전산회계', '세무회계'],
     tier: 'office',
     tierLabel: '국가공인 · 세무회계',
