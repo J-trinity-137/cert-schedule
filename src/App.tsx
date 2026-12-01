@@ -17,8 +17,10 @@ import {
   MoneyInput,
   ResponsiveDataTable,
   ResponsiveSplitShell,
+  SeoFaqSection,
   ShareResultBar,
   StepBreakdown,
+  useDocumentSeo,
 } from '@trinity/app-kit-capacitor';
 import {
   NATIONAL_CERTS,
@@ -211,6 +213,73 @@ export function App() {
       ? window.location.origin
       : 'https://cert.fruitsbasket.kr';
 
+  const seoMeta = useMemo(() => {
+    if (route.mode === 'detail') {
+      return {
+        route: `cert/${detailItem.slug}`,
+        title: `${detailItem.name} 시험일정 · 원서접수일 · 합격률 · 응시료 총정리 | 국가자격증 알리미`,
+        description: `${detailItem.name}(${detailItem.tierLabel}) 회차별 필기·실기 원서접수 기간, 시험일, 합격자 발표일, 평균 합격률(필기 ${detailItem.writtenPassRatePct}%), 응시료와 응시자격 요건을 확인하세요.`,
+        faqs: [
+          {
+            question: `${detailItem.name} 응시자격 요건은 어떻게 되나요?`,
+            answer: `${detailItem.eligibilitySummary} (시행기관: ${detailItem.agency})`,
+          },
+          {
+            question: `${detailItem.name} 응시료와 평균 합격률은 얼마인가요?`,
+            answer: `필기 응시료는 ${formatWithCommas(detailItem.writtenFeeKrw)}원(평균 합격률 ${detailItem.writtenPassRatePct}%)${detailItem.practicalFeeKrw > 0 ? `, 실기 응시료는 ${formatWithCommas(detailItem.practicalFeeKrw)}원(평균 합격률 ${detailItem.practicalPassRatePct}%)` : '이며 필기 단일 검정으로 진행'}됩니다.`,
+          },
+        ],
+      };
+    }
+    if (route.mode === 'check') {
+      return {
+        route: 'check',
+        title:
+          '기사 · 산업기사 응시자격 계산기 — 학력·실무경력·학점은행제 41/106학점 자가진단',
+        description:
+          '국가기술자격법 시행령 기준 비전공 대졸·전문대졸·고졸 수험생의 기사·산업기사 응시 가능 여부와 부족한 경력 개월수·학점은행제 학점을 즉시 계산합니다.',
+        faqs: [
+          {
+            question: '4년제 대학교 비전공 졸업자도 기사 시험에 바로 응시할 수 있나요?',
+            answer:
+              '비전공 4년제 대졸자는 동일·유사 실무경력 4년 이상을 갖추거나, 학점은행제 타전공 학위과정으로 관련 전공 48학점을 이수하면 기사 필기시험 응시자격이 충족됩니다.',
+          },
+          {
+            question: '학점은행제로 산업기사와 기사 응시자격을 갖추려면 각각 몇 학점이 필요한가요?',
+            answer:
+              '국가기술자격법 시행령 기준 산업기사는 41학점 이상, 기사는 106학점 이상 인정받으면 관련학과 졸업예정자와 동등하게 응시할 수 있습니다.',
+          },
+        ],
+      };
+    }
+    return {
+      route: '',
+      title:
+        '국가자격증 시험일정 · 원서접수 알리미 — 큐넷 기사·기능사·컴활·한국사 D-Day & 합격률',
+      description:
+        '전기기사·산업안전기사·정보처리기사·지게차운전기능사·컴활·한국사능력검정·공인중개사 등 주요 국가자격증 원서접수 D-Day, 시험일, 합격률, 응시료와 응시자격 계산기를 제공합니다.',
+      faqs: [
+        {
+          question: '큐넷 정기 기사·기능사 원서접수는 첫날 몇 시에 시작하나요?',
+          answer:
+            '한국산업인력공단(큐넷) 국가기술자격 정기검정 원서접수는 접수 시작일 오전 10:00부터 마감일 오후 18:00까지 진행되며, 인기 고사장은 첫날 오전에 조기 마감될 수 있습니다.',
+        },
+        {
+          question: '컴퓨터활용능력(컴활) 시험은 언제 접수하고 성적은 언제 발표되나요?',
+          answer:
+            '대한상공회의소 상시검정으로 연중 수시 개설되며, 시험일 기준 4일 전까지 온라인 접수가 가능하고 필기 결과는 익일 오전 10시, 실기 결과는 시험일로부터 2주 후 금요일에 발표됩니다.',
+        },
+      ],
+    };
+  }, [route.mode, detailItem]);
+
+  useDocumentSeo({
+    siteOrigin: 'https://cert.fruitsbasket.kr',
+    route: seoMeta.route,
+    title: seoMeta.title,
+    description: seoMeta.description,
+  });
+
   const adSenseClient = import.meta.env.VITE_ADSENSE_CLIENT as string | undefined;
   const adSenseSlot = import.meta.env.VITE_ADSENSE_SLOT as string | undefined;
 
@@ -262,6 +331,7 @@ export function App() {
 
   const footerNode = (
     <>
+      <SeoFaqSection items={seoMeta.faqs} />
       <DailyFortuneHook domain="exam" hubUrl="https://tarot.fruitsbasket.kr" />
       <DualAdSlot
         adSenseClient={adSenseClient}

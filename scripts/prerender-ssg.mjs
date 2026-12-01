@@ -1,6 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  buildLlmsTxt,
+  buildRobotsTxt,
+  buildSitemapXml,
+  escapeHtmlAttr,
+  injectSeoIntoHtmlTemplate,
+  normalizeCanonicalUrl,
+} from '../../app-kit/packages/core/src/seoEngine.ts';
 import { NATIONAL_CERTS } from '../src/data/certData.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -8,23 +16,30 @@ const distDir = path.resolve(__dirname, '..', 'dist');
 const baseHtml = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
 
 const SITE_ORIGIN = 'https://cert.fruitsbasket.kr';
-const TODAY = '2026-12-01';
-
-function escapeHtml(s) {
-  return String(s)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
+const SITE_NAME = '국가자격증 시험일정 · 원서접수 알리미';
+const TODAY = new Date().toISOString().slice(0, 10);
 
 const pages = [
   {
     route: '',
+    shortTitle: '국가자격증 시험일정 · 원서접수 D-Day',
     title:
       '국가자격증 시험일정 · 원서접수 알리미 — 큐넷 기사·기능사·컴활·한국사 D-Day & 합격률',
     description:
       '전기기사·산업안전기사·정보처리기사·지게차운전기능사·컴활·한국사능력검정·공인중개사 등 주요 국가자격증 원서접수 D-Day, 시험일, 합격률, 응시료와 응시자격 계산기를 제공합니다.',
+    appCategory: 'EducationalApplication',
+    faqs: [
+      {
+        question: '큐넷 정기 기사·기능사 원서접수는 첫날 몇 시에 시작하나요?',
+        answer:
+          '한국산업인력공단(큐넷) 국가기술자격 정기검정 원서접수는 접수 시작일 오전 10:00부터 마감일 오후 18:00까지 진행됩니다.',
+      },
+      {
+        question: '비전공자도 기사·산업기사 시험에 응시할 수 있는지 바로 확인할 수 있나요?',
+        answer:
+          '네. 상단 [기사 · 산업기사 응시자격 계산기] 탭에서 최종 학력, 실무경력 개월수, 학점은행제 보유 학점을 선택하면 부족 요건을 즉시 진단해 드립니다.',
+      },
+    ],
     bodyHtml: `
       <main style="max-width:46rem;margin:0 auto;padding:24px 20px;line-height:1.65;">
         <h1>국가자격증 시험일정 · 원서접수 D-Day &amp; 합격률 조회</h1>
@@ -33,17 +48,31 @@ const pages = [
         <ul>
           ${NATIONAL_CERTS.map(
             (c) =>
-              `<li><a href="/cert/${c.slug}">${escapeHtml(c.name)} 시험일정 · 원서접수 · 합격률 (${escapeHtml(c.tierLabel)})</a></li>`,
+              `<li><a href="/cert/${c.slug}">${escapeHtmlAttr(c.name)} 시험일정 · 원서접수 · 합격률 (${escapeHtmlAttr(c.tierLabel)})</a></li>`,
           ).join('')}
         </ul>
       </main>`,
   },
   {
     route: 'check',
+    shortTitle: '기사 · 산업기사 응시자격 계산기',
     title:
       '기사 · 산업기사 응시자격 계산기 — 학력·실무경력·학점은행제 41/106학점 자가진단',
     description:
       '국가기술자격법 시행령 기준 비전공 대졸·전문대졸·고졸 수험생의 기사·산업기사 응시 가능 여부와 부족한 경력 개월수·학점은행제 학점을 즉시 계산합니다.',
+    appCategory: 'EducationalApplication',
+    faqs: [
+      {
+        question: '4년제 비전공 대졸자가 기사 응시자격을 가장 빠르게 갖추는 방법은 무엇인가요?',
+        answer:
+          '국가평생교육진흥원 학점은행제에서 타전공 학사 과정으로 관련 전공 48학점을 이수하거나 동일·유사 직무 실무경력 4년을 인정받으면 응시 가능합니다.',
+      },
+      {
+        question: '고졸·전문대 비전공자의 산업기사·기사 학점은행제 기준 학점은 몇 점인가요?',
+        answer:
+          '산업기사는 41학점 이상, 기사는 106학점 이상 보유 시 관련학과 졸업예정자 자격으로 필기시험에 응시할 수 있습니다.',
+      },
+    ],
     bodyHtml: `
       <main style="max-width:46rem;margin:0 auto;padding:24px 20px;line-height:1.65;">
         <h1>기사 · 산업기사 응시자격 자가진단 계산기</h1>
@@ -55,64 +84,87 @@ const pages = [
 for (const cert of NATIONAL_CERTS) {
   pages.push({
     route: `cert/${cert.slug}`,
+    shortTitle: `${cert.name} 시험일정 · 합격률`,
     title: `${cert.name} 시험일정 · 원서접수일 · 합격률 · 응시료 총정리 | 국가자격증 알리미`,
     description: `${cert.name}(${cert.tierLabel}) 회차별 필기·실기 원서접수 기간, 시험일, 합격자 발표일, 평균 합격률(필기 ${cert.writtenPassRatePct}%), 응시료와 응시자격 요건을 확인하세요.`,
+    appCategory: 'EducationalApplication',
+    faqs: [
+      {
+        question: `${cert.name} 응시자격 요건은 어떻게 되나요?`,
+        answer: `${cert.eligibilitySummary} (시행기관: ${cert.agency})`,
+      },
+      {
+        question: `${cert.name} 필기·실기 응시료와 평균 합격률은 얼마인가요?`,
+        answer: `필기 응시료는 ${cert.writtenFeeKrw.toLocaleString('ko-KR')}원(평균 합격률 ${cert.writtenPassRatePct}%)${cert.practicalFeeKrw > 0 ? `, 실기 응시료는 ${cert.practicalFeeKrw.toLocaleString('ko-KR')}원(평균 합격률 ${cert.practicalPassRatePct}%)` : '이며 필기 단일 검정으로 시행'}됩니다.`,
+      },
+    ],
     bodyHtml: `
       <main style="max-width:46rem;margin:0 auto;padding:24px 20px;line-height:1.65;">
-        <p><a href="/">← 전체 국가자격증 시험일정 목록</a></p>
-        <h1>${escapeHtml(cert.name)} 시험일정 · 원서접수 · 합격률 안내</h1>
-        <p><strong>시행기관:</strong> ${escapeHtml(cert.agency)} | <strong>구분:</strong> ${escapeHtml(cert.tierLabel)}</p>
-        <p><strong>응시자격:</strong> ${escapeHtml(cert.eligibilitySummary)}</p>
+        <p><a href="/">← 전체 국가자격증 시험일정 목록</a> · <a href="/check">응시자격 계산기</a></p>
+        <h1>${escapeHtmlAttr(cert.name)} 시험일정 · 원서접수 · 합격률 안내</h1>
+        <p><strong>시행기관:</strong> ${escapeHtmlAttr(cert.agency)} | <strong>구분:</strong> ${escapeHtmlAttr(cert.tierLabel)}</p>
+        <p><strong>응시자격:</strong> ${escapeHtmlAttr(cert.eligibilitySummary)}</p>
         <p><strong>응시료 및 합격률:</strong> 필기 ${cert.writtenFeeKrw.toLocaleString('ko-KR')}원 (합격률 ${cert.writtenPassRatePct}%)${cert.practicalFeeKrw > 0 ? ` / 실기 ${cert.practicalFeeKrw.toLocaleString('ko-KR')}원 (합격률 ${cert.practicalPassRatePct}%)` : ''}</p>
         <h2>회차별 원서접수 및 시험일정</h2>
         <ul>
           ${cert.rounds
             .map(
               (r) =>
-                `<li>${escapeHtml(r.roundLabel)}: 필기접수 ${escapeHtml(r.writtenApplyStart)} ~ ${escapeHtml(r.writtenApplyEnd)} / 필기시험 ${escapeHtml(r.writtenExamDate)} / 최종발표 ${escapeHtml(r.finalPassDate)}</li>`,
+                `<li>${escapeHtmlAttr(r.roundLabel)}: 필기접수 ${escapeHtmlAttr(r.writtenApplyStart)} ~ ${escapeHtmlAttr(r.writtenApplyEnd)} / 필기시험 ${escapeHtmlAttr(r.writtenExamDate)} / 최종발표 ${escapeHtmlAttr(r.finalPassDate)}</li>`,
             )
             .join('')}
         </ul>
-        <p>${escapeHtml(cert.tipSummary)}</p>
+        <p>${escapeHtmlAttr(cert.tipSummary)}</p>
       </main>`,
   });
 }
 
 for (const p of pages) {
-  const canonical = p.route ? `${SITE_ORIGIN}/${p.route}` : `${SITE_ORIGIN}/`;
-  const html = baseHtml
-    .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(p.title)}</title>`)
-    .replace(
-      /<meta\s+name="description"\s+content="[^"]*"\s*\/>/,
-      `<meta name="description" content="${escapeHtml(p.description)}" />`,
-    )
-    .replace(
-      /<link\s+rel="canonical"\s+href="[^"]*"\s*\/>/,
-      `<link rel="canonical" href="${canonical}" />`,
-    )
-    .replace('<div id="root"></div>', `<div id="root">${p.bodyHtml}</div>`);
+  const html = injectSeoIntoHtmlTemplate(baseHtml, {
+    siteOrigin: SITE_ORIGIN,
+    siteName: SITE_NAME,
+    route: p.route,
+    title: p.title,
+    description: p.description,
+    appCategory: 'EducationalApplication',
+    faqs: p.faqs,
+    bodyHtml: p.bodyHtml,
+  });
 
   const outDir = p.route ? path.join(distDir, p.route) : distDir;
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, 'index.html'), html, 'utf8');
 }
 
-const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${pages
-  .map((r) => {
-    const loc = r.route ? `${SITE_ORIGIN}/${r.route}` : `${SITE_ORIGIN}/`;
-    return `  <url><loc>${loc}</loc><lastmod>${TODAY}</lastmod></url>`;
-  })
-  .join('\n')}
-</urlset>
-`;
-
-fs.writeFileSync(path.join(distDir, 'sitemap.xml'), sitemap, 'utf8');
+fs.writeFileSync(
+  path.join(distDir, 'sitemap.xml'),
+  buildSitemapXml(
+    pages.map((r) => ({
+      loc: normalizeCanonicalUrl(SITE_ORIGIN, r.route),
+      lastmod: TODAY,
+    })),
+  ),
+  'utf8',
+);
 fs.writeFileSync(
   path.join(distDir, 'robots.txt'),
-  `User-agent: *\nAllow: /\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`,
+  buildRobotsTxt({ siteOrigin: SITE_ORIGIN }),
+  'utf8',
+);
+fs.writeFileSync(
+  path.join(distDir, 'llms.txt'),
+  buildLlmsTxt({
+    siteName: SITE_NAME,
+    siteOrigin: SITE_ORIGIN,
+    tagline:
+      '큐넷 국가기술자격·상시검정·전문자격 30종 원서접수 D-Day, 시험일, 합격률 및 기사·산업기사 응시자격 계산기',
+    routes: pages.map((r) => ({
+      url: normalizeCanonicalUrl(SITE_ORIGIN, r.route),
+      title: r.shortTitle,
+      summary: r.description,
+    })),
+  }),
   'utf8',
 );
 
-console.log(`SSG prerendered ${pages.length} static HTML routes + sitemap.xml + robots.txt.`);
+console.log(`SSG prerendered ${pages.length} static SEO routes + sitemap.xml + robots.txt + llms.txt.`);
