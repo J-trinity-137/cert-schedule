@@ -79,6 +79,28 @@ const pages = [
         <p>국가기술자격법 시행령 제12조의2 [별표 4의2] 기준 최종 학력, 동일·유사 실무경력 개월수, 학점은행제 보유 학점(산업기사 41학점 · 기사 106학점 · 4년제 대졸 타전공 48학점)을 합산해 응시 가능 여부를 즉시 판정합니다.</p>
       </main>`,
   },
+  {
+    route: 'verify',
+    shortTitle: '민간자격증 국가공인 조회 · 국비지원 계산기',
+    title:
+      '민간자격증 국가공인 진위 조회 · 국민내일배움카드 국비지원 자부담 계산기',
+    description:
+      '자격기본법 제19조 기준 취업 우대 국가공인 민간자격 12종(SQLD·ADsP·전산세무·TAT·매경TEST·리눅스마스터 등)을 확인하고 내일배움카드 국비지원 자부담금을 계산합니다.',
+    appCategory: 'EducationalApplication',
+    faqs: [
+      {
+        question: '국가공인 민간자격 여부는 어디서 공식 확인하나요?',
+        answer:
+          '한국직업능력연구원 민간자격정보서비스(pqi.or.kr)에서 자격기본법 제19조에 따른 정부 주무부처 국가공인 여부와 공인 유효기간을 확인할 수 있습니다.',
+      },
+    ],
+    bodyHtml: `
+      <main style="max-width:46rem;margin:0 auto;padding:24px 20px;line-height:1.65;">
+        <h1>국가공인 민간자격 진위 조회 및 국민내일배움카드 국비지원 계산기</h1>
+        <p>SQLD, ADsP, 전산세무회계, TAT/FAT, ERP정보관리사, 매경TEST, TESAT, 리눅스마스터, 네트워크관리사 2급 등 주요 국가공인 민간자격과 국비지원 자부담금을 확인하세요.</p>
+        <p><a href="/">← 국가자격증 시험일정 목록</a> · <a href="/check">응시자격 계산기</a></p>
+      </main>`,
+  },
 ];
 
 for (const cert of NATIONAL_CERTS) {

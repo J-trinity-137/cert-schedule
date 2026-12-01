@@ -28,8 +28,13 @@ import {
   type EducationLevel,
   type NationalCertItem,
 } from './data/certData.ts';
+import {
+  ACCREDITED_PRIVATE_CERTS,
+  calculateNaeilBaeumCopay,
+  type KdcSupportTier,
+} from './data/verifyData.ts';
 
-type RouteMode = 'schedule' | 'check' | 'detail';
+type RouteMode = 'schedule' | 'check' | 'verify' | 'detail';
 
 const CERT_BRAND: BrandSeed = {
   primary: '#0369a1',
@@ -87,6 +92,9 @@ function parseRoute(): { mode: RouteMode; slug: string | null } {
   if (p.endsWith('/check')) {
     return { mode: 'check', slug: null };
   }
+  if (p.endsWith('/verify')) {
+    return { mode: 'verify', slug: null };
+  }
   return { mode: 'schedule', slug: null };
 }
 
@@ -140,6 +148,29 @@ export function App() {
   );
   const [creditPoints, setCreditPoints] = useState<number>(() =>
     readUrlNumberParam(initSearch, 'credits', 0),
+  );
+  const [courseFee, setCourseFee] = useState<number>(() =>
+    readUrlNumberParam(initSearch, 'cfee', 1_200_000),
+  );
+  const [kdcTier, setKdcTier] = useState<KdcSupportTier>(() =>
+    readUrlEnumParam(
+      initSearch,
+      'kdc',
+      ['general', 'package_basic', 'package_low'] as const,
+      'general',
+    ),
+  );
+  const [kdtFlag, setKdtFlag] = useState<'no' | 'yes'>(() =>
+    readUrlEnumParam(initSearch, 'kdt', ['no', 'yes'] as const, 'no'),
+  );
+  const kdcRes = useMemo(
+    () =>
+      calculateNaeilBaeumCopay({
+        courseFeeKrw: courseFee,
+        tier: kdcTier,
+        isNationalStrategic: kdtFlag === 'yes',
+      }),
+    [courseFee, kdcTier, kdtFlag],
   );
 
   useEffect(() => {
@@ -257,6 +288,27 @@ export function App() {
         ],
       };
     }
+    if (route.mode === 'verify') {
+      return {
+        route: 'verify',
+        title:
+          '민간자격증 국가공인 진위 조회 · 국민내일배움카드 국비지원 자부담 계산기',
+        description:
+          '자격기본법 제19조 기준 취업 우대 국가공인 민간자격 12종(SQLD·ADsP·전산세무·TAT·매경TEST·리눅스마스터 등)을 확인하고 내일배움카드 국비지원 자부담금을 계산합니다.',
+        faqs: [
+          {
+            question: '국가공인 민간자격과 일반 등록민간자격은 무엇이 다른가요?',
+            answer:
+              '등록민간자격은 결격사유만 없으면 등록할 수 있으나, 국가공인 민간자격은 자격기본법 제19조에 따라 정부 주무부처가 엄격히 심사해 국가자격에 준하는 공신력과 학점은행제 학점 인정 혜택을 부여한 상위 0.2% 자격입니다.',
+          },
+          {
+            question: '국민내일배움카드 기본 국비지원 한도는 얼마인가요?',
+            answer:
+              '5년간 기본 300만 원이 지원되며, 국민취업지원제도 참여자 및 저소득 계층 등은 최대 500만 원까지 지원 한도가 확대됩니다.',
+          },
+        ],
+      };
+    }
     if (route.mode === 'check') {
       return {
         route: 'check',
@@ -341,6 +393,16 @@ export function App() {
         onClick={() => navigate('check', '/check')}
       >
         기사 · 산업기사 응시자격 계산기
+      </button>
+      <button
+        type="button"
+        aria-current={route.mode === 'verify' ? 'page' : undefined}
+        className={
+          route.mode === 'verify' ? 'cs-nav-tab cs-nav-tab--active' : 'cs-nav-tab'
+        }
+        onClick={() => navigate('verify', '/verify')}
+      >
+        국가공인 민간자격 · 국비지원 계산
       </button>
     </nav>
   );
@@ -632,6 +694,168 @@ export function App() {
             />
           }
           detail={detailCheck}
+          footer={footerNode}
+        />
+      </AppKitThemeProvider>
+    );
+  }
+
+  if (route.mode === 'verify') {
+    const heroVerify = (
+      <section className="ak-hero-compact" aria-live="polite">
+        <div className="ak-hero-compact-copy">
+          <span className="ak-hero-compact-kicker">
+            국민내일배움카드 국비지원 · 국가공인 민간자격 판독
+          </span>
+          <strong className="ak-hero-compact-value">
+            실제 본인부담금 {formatWithCommas(kdcRes.selfPayKrw)}원 (국비 -
+            {formatWithCommas(kdcRes.govSubsidyKrw)}원)
+          </strong>
+          <span className="ak-hero-compact-sub">
+            총 수강료 {formatWithCommas(courseFee)}원 기준 자부담률 {kdcRes.selfPayRatePct}% · 수강 후 카드 잔액{' '}
+            {formatWithCommas(kdcRes.cardRemainingAfterKrw)}원
+          </span>
+        </div>
+        <ShareResultBar
+          compact
+          title="국민내일배움카드 국비지원 자부담 계산 결과"
+          summaryText={`[국비지원 자격증 계산기] 훈련비 ${formatWithCommas(courseFee)}원 → 국비지원 -${formatWithCommas(kdcRes.govSubsidyKrw)}원 / 본인부담 ${formatWithCommas(kdcRes.selfPayKrw)}원`}
+          shareUrl={buildShareableUrl(`${origin}/verify`, {
+            cfee: courseFee,
+            kdc: kdcTier,
+            kdt: kdtFlag,
+          })}
+        />
+      </section>
+    );
+
+    const controlsVerify = (
+      <div className="cs-form-stack">
+        <MoneyInput
+          label="희망 학원 · 인강 총 훈련비"
+          value={courseFee}
+          onChange={setCourseFee}
+          presets={[
+            { label: '+50만', delta: 500_000 },
+            { label: '+100만', delta: 1_000_000 },
+          ]}
+        />
+        <div className="ak-seg-field">
+          <span className="ak-seg-label">내일배움카드 참여 유형</span>
+          <div className="ak-seg-group ak-seg-group--3col" role="group" aria-label="참여 유형">
+            {(
+              [
+                { value: 'general', label: '일반(30%)' },
+                { value: 'package_basic', label: '국취II(15%)' },
+                { value: 'package_low', label: '국취I·취약(0%)' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={kdcTier === opt.value}
+                className={
+                  kdcTier === opt.value
+                    ? 'ak-seg-btn ak-seg-btn--active'
+                    : 'ak-seg-btn'
+                }
+                onClick={() => setKdcTier(opt.value)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="ak-seg-field">
+          <span className="ak-seg-label">K-디지털 트레이닝 · 국가전략직종 특례</span>
+          <div className="ak-seg-group ak-seg-group--2col" role="group" aria-label="전략직종 여부">
+            <button
+              type="button"
+              aria-pressed={kdtFlag === 'no'}
+              className={
+                kdtFlag === 'no' ? 'ak-seg-btn ak-seg-btn--active' : 'ak-seg-btn'
+              }
+              onClick={() => setKdtFlag('no')}
+            >
+              일반 국비과정
+            </button>
+            <button
+              type="button"
+              aria-pressed={kdtFlag === 'yes'}
+              className={
+                kdtFlag === 'yes' ? 'ak-seg-btn ak-seg-btn--active' : 'ak-seg-btn'
+              }
+              onClick={() => setKdtFlag('yes')}
+            >
+              KDT · 전략직종(전액)
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+
+    const detailVerify = (
+      <>
+        <section className="cs-section-card">
+          <ResponsiveDataTable
+            caption="취업 · 학점인정 우대 주요 국가공인 민간자격 12종 진위 요약표"
+            rows={ACCREDITED_PRIVATE_CERTS}
+            getRowKey={(r) => r.slug}
+            primaryTitle={(r) => r.name}
+            primaryValue={(r) => r.statusLabel}
+            columns={[
+              {
+                key: 'name',
+                header: '국가공인 민간자격 종목',
+                render: (r) => r.name,
+                subRender: (r) => `${r.organizer} · ${r.subNote}`,
+              },
+              {
+                key: 'min',
+                header: '공인 주무부처',
+                render: (r) => r.ministry,
+              },
+              {
+                key: 'status',
+                header: '공인 구분',
+                align: 'end',
+                render: (r) => r.statusLabel,
+              },
+            ]}
+          />
+        </section>
+        <StepBreakdown
+          steps={kdcRes.steps}
+          sources={[
+            {
+              label: '한국직업능력연구원 민간자격정보서비스 (pqi.or.kr 국가공인 현황 전수 조회)',
+              url: 'https://www.pqi.or.kr',
+            },
+            {
+              label: '고용24 (구 HRD-Net) 국민내일배움카드 훈련과정 및 실제 자부담률 조회',
+              url: 'https://www.work24.go.kr',
+            },
+          ]}
+          excludedNote="직종별 평균 취업률에 따라 일반 과정 자비부담률(15%~55%)이 과정마다 다르게 책정되므로 정확한 수강 결제 금액은 고용24(work24.go.kr)에서 확인해 주세요."
+        />
+      </>
+    );
+
+    return (
+      <AppKitThemeProvider brand={CERT_BRAND} mode="light" lang="ko">
+        <ResponsiveSplitShell
+          header={headerNode}
+          nav={navNode}
+          controls={controlsVerify}
+          heroResult={heroVerify}
+          inlineAd={
+            <DualAdSlot
+              adSenseClient={adSenseClient}
+              adSenseSlot={adSenseSlot}
+              placement="result-inline"
+            />
+          }
+          detail={detailVerify}
           footer={footerNode}
         />
       </AppKitThemeProvider>
