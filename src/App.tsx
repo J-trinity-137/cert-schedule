@@ -9,7 +9,6 @@ import {
 import {
   AppKitThemeProvider,
   BusinessLegalFooter,
-  DailyFortuneHook,
   DualAdSlot,
   EndorsedBrandTitle,
   MoneyInput,
@@ -17,6 +16,7 @@ import {
   ResponsiveSplitShell,
   SeoFaqSection,
   ShareResultBar,
+  StatutoryPracticalSection,
   StepBreakdown,
   useDocumentSeo,
 } from '@trinity/app-kit-capacitor';
@@ -28,6 +28,7 @@ import {
   type EducationLevel,
   type NationalCertItem,
 } from './data/certData.ts';
+import { buildCertPracticalKit } from './data/practicalKit.ts';
 import {
   ACCREDITED_PRIVATE_CERTS,
   calculateNaeilBaeumCopay,
@@ -409,8 +410,29 @@ export function App() {
 
   const footerNode = (
     <>
+      <StatutoryPracticalSection
+        sectionTitle="국가기술자격법 · 내일배움카드 고시 원문 · 경력증명서 요청 문안 · 서류심사 함정"
+        printTitle="국가기술자격 시험일정 · 응시자격 점검 명세서"
+        printSummaryItems={[
+          {
+            label: '조회 메뉴',
+            value:
+              route.mode === 'detail'
+                ? `${detailItem.name} 상세 일정`
+                : route.mode === 'check'
+                  ? '기사·산업기사 응시자격 자가진단'
+                  : route.mode === 'verify'
+                    ? '국가공인 민간자격 · 국비지원 계산'
+                    : '전체 국가자격증 원서접수 일정',
+          },
+          { label: '주관 법령', value: '국가기술자격법 시행령 제12조의2' },
+        ]}
+        {...buildCertPracticalKit({
+          mode: route.mode,
+          focusName: route.mode === 'detail' ? detailItem.name : undefined,
+        })}
+      />
       <SeoFaqSection items={seoMeta.faqs} />
-      <DailyFortuneHook domain="exam" hubUrl="https://tarot.fruitsbasket.kr" />
       <DualAdSlot
         adSenseClient={adSenseClient}
         adSenseSlot={adSenseSlot}
