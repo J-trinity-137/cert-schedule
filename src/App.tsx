@@ -1,0 +1,700 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  buildShareableUrl,
+  formatWithCommas,
+  readUrlEnumParam,
+  readUrlNumberParam,
+  type BrandSeed,
+  type ResolvedThemeMode,
+} from '@trinity/app-kit-core';
+import {
+  AppKitThemeProvider,
+  BusinessLegalFooter,
+  ChoiceCardGroup,
+  DailyFortuneHook,
+  DualAdSlot,
+  EndorsedBrandTitle,
+  MoneyInput,
+  ResponsiveDataTable,
+  ResponsiveSplitShell,
+  ShareResultBar,
+  StepBreakdown,
+} from '@trinity/app-kit-capacitor';
+import {
+  NATIONAL_CERTS,
+  computeDaysUntil,
+  evaluateEngineerEligibility,
+  type CertTier,
+  type EducationLevel,
+  type NationalCertItem,
+} from './data/certData.ts';
+
+type RouteMode = 'schedule' | 'check' | 'detail';
+
+const CERT_BRAND: BrandSeed = {
+  primary: '#0369a1',
+  onPrimary: '#ffffff',
+  accent: '#0369a1',
+  radius: 12,
+};
+
+const BOOKMARK_KEY = 'fb_cert_bookmarks_v1';
+
+const POPULAR_CHIPS = [
+  '전기기사',
+  '산안기',
+  '정처기',
+  '지게차',
+  '컴활',
+  '한국사',
+  '사회복지사',
+  '공인중개사',
+] as const;
+
+function parseRoute(): { mode: RouteMode; slug: string | null } {
+  if (typeof window === 'undefined') return { mode: 'schedule', slug: null };
+  const p = window.location.pathname.replace(/\/+$/, '');
+  if (p.startsWith('/cert/')) {
+    return { mode: 'detail', slug: p.slice('/cert/'.length) || null };
+  }
+  if (p.endsWith('/check')) {
+    return { mode: 'check', slug: null };
+  }
+  return { mode: 'schedule', slug: null };
+}
+
+function loadSavedSlugs(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(BOOKMARK_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function App() {
+  const initSearch =
+    typeof window !== 'undefined' ? window.location.search : '';
+
+  const [themeMode, setThemeMode] = useState<ResolvedThemeMode>('light');
+  const [route, setRoute] = useState(parseRoute);
+  const [nowMs] = useState(() => Date.now());
+
+  const [query, setQuery] = useState<string>('');
+  const [tierFilter, setTierFilter] = useState<'all' | 'saved' | CertTier>(() =>
+    readUrlEnumParam(
+      initSearch,
+      'tier',
+      ['all', 'saved', 'engineer', 'technician', 'office', 'professional'] as const,
+      'all',
+    ),
+  );
+  const [savedSlugs, setSavedSlugs] = useState<string[]>(loadSavedSlugs);
+
+  // Eligibility Calculator State (/check)
+  const [education, setEducation] = useState<EducationLevel>(() =>
+    readUrlEnumParam(
+      initSearch,
+      'edu',
+      [
+        'highschool',
+        'college2_related',
+        'college2_unrelated',
+        'college3_related',
+        'univ4_related',
+        'univ4_unrelated',
+      ] as const,
+      'univ4_unrelated',
+    ),
+  );
+  const [workMonths, setWorkMonths] = useState<number>(() =>
+    readUrlNumberParam(initSearch, 'months', 12),
+  );
+  const [creditPoints, setCreditPoints] = useState<number>(() =>
+    readUrlNumberParam(initSearch, 'credits', 0),
+  );
+
+  useEffect(() => {
+    const onPop = () => setRoute(parseRoute());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const navigate = (nextMode: RouteMode, path: string, slug: string | null = null) => {
+    setRoute({ mode: nextMode, slug });
+    if (typeof window !== 'undefined' && window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    }
+  };
+
+  const toggleBookmark = (slug: string) => {
+    setSavedSlugs((prev) => {
+      const next = prev.includes(slug)
+        ? prev.filter((s) => s !== slug)
+        : [...prev, slug];
+      try {
+        window.localStorage.setItem(BOOKMARK_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const enrichedCerts = useMemo(() => {
+    return NATIONAL_CERTS.map((cert) => {
+      const upcoming =
+        cert.rounds.find((r) => {
+          const d = computeDaysUntil(r.writtenApplyEnd, nowMs);
+          return d === null || d >= 0;
+        }) ?? cert.rounds[0]!;
+      const dday = computeDaysUntil(upcoming.writtenApplyStart, nowMs);
+      const ddayLabel =
+        upcoming.writtenApplyStart === '2026-12-01'
+          ? '상시 접수중'
+          : dday === null
+            ? upcoming.writtenApplyStart
+            : dday <= 0
+              ? '접수 진행중'
+              : `D-${dday}`;
+      return {
+        cert,
+        upcoming,
+        dday: dday ?? 999,
+        ddayLabel,
+      };
+    }).sort((a, b) => a.dday - b.dday);
+  }, [nowMs]);
+
+  const filteredCerts = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return enrichedCerts.filter(({ cert }) => {
+      if (tierFilter === 'saved' && !savedSlugs.includes(cert.slug)) {
+        return false;
+      }
+      if (
+        tierFilter !== 'all' &&
+        tierFilter !== 'saved' &&
+        cert.tier !== tierFilter
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      const hay = `${cert.name} ${cert.shortAliases.join(' ')} ${cert.tierLabel} ${cert.agency}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [enrichedCerts, tierFilter, savedSlugs, query]);
+
+  const detailItem: NationalCertItem = useMemo(() => {
+    if (!route.slug) return NATIONAL_CERTS[0]!;
+    return (
+      NATIONAL_CERTS.find((c) => c.slug === route.slug) ?? NATIONAL_CERTS[0]!
+    );
+  }, [route.slug]);
+
+  const eligResult = useMemo(
+    () =>
+      evaluateEngineerEligibility({
+        education,
+        workMonths,
+        creditBankPoints: creditPoints,
+      }),
+    [education, workMonths, creditPoints],
+  );
+
+  const origin =
+    typeof window !== 'undefined'
+      ? window.location.origin
+      : 'https://cert.fruitsbasket.kr';
+
+  const adSenseClient = import.meta.env.VITE_ADSENSE_CLIENT as string | undefined;
+  const adSenseSlot = import.meta.env.VITE_ADSENSE_SLOT as string | undefined;
+
+  const headerNode = (
+    <header className="cs-header">
+      <EndorsedBrandTitle
+        title="국가자격증 시험일정 · 원서접수 알리미"
+        subtitle="큐넷 기사·산업기사·기능사·컴활·한국사 원서접수 D-Day 및 응시자격 자가진단"
+      />
+      <button
+        type="button"
+        className="cs-theme-btn"
+        aria-label="화면 밝기 전환"
+        onClick={() =>
+          setThemeMode((prev) => (prev === 'light' ? 'dark' : 'light'))
+        }
+      >
+        {themeMode === 'light' ? '다크' : '라이트'}
+      </button>
+    </header>
+  );
+
+  const navNode = (
+    <nav className="cs-nav" aria-label="자격증 메뉴 선택">
+      <button
+        type="button"
+        aria-current={route.mode === 'schedule' || route.mode === 'detail' ? 'page' : undefined}
+        className={
+          route.mode === 'schedule' || route.mode === 'detail'
+            ? 'cs-nav-tab cs-nav-tab--active'
+            : 'cs-nav-tab'
+        }
+        onClick={() => navigate('schedule', '/')}
+      >
+        시험일정 · 원서접수 D-Day
+      </button>
+      <button
+        type="button"
+        aria-current={route.mode === 'check' ? 'page' : undefined}
+        className={
+          route.mode === 'check' ? 'cs-nav-tab cs-nav-tab--active' : 'cs-nav-tab'
+        }
+        onClick={() => navigate('check', '/check')}
+      >
+        기사 · 산업기사 응시자격 계산기
+      </button>
+    </nav>
+  );
+
+  const footerNode = (
+    <>
+      <DailyFortuneHook domain="exam" hubUrl="https://tarot.fruitsbasket.kr" />
+      <DualAdSlot
+        adSenseClient={adSenseClient}
+        adSenseSlot={adSenseSlot}
+        placement="footer-banner"
+      />
+      <BusinessLegalFooter
+        serviceName="국가자격증 시험일정 · 원서접수 알리미"
+        currentServiceId="cert"
+        displayMode="ad-free"
+        isGovernmentRelated
+        disclaimerText="본 서비스는 한국산업인력공단(큐넷)·대한상공회의소 등 시험 시행기관을 대표하거나 대행하지 않는 민간 독립 안내 도구입니다. 원서접수 시작 시각(통상 10:00), 응시자격 서류심사 및 시행계획 변경 공고는 반드시 해당 주관기관 공식 홈페이지에서 최종 확인해 주세요."
+        officialSources={[
+          { name: '큐넷(한국산업인력공단)', url: 'https://www.q-net.or.kr' },
+          { name: '대한상공회의소 자격평가', url: 'https://license.korcham.net' },
+          { name: '한국사능력검정시험', url: 'https://www.historyexam.go.kr' },
+          { name: '데이터자격검정(SQLD·빅분기)', url: 'https://www.dataq.or.kr' },
+        ]}
+      />
+    </>
+  );
+
+  if (route.mode === 'detail') {
+    return (
+      <AppKitThemeProvider brand={CERT_BRAND} mode={themeMode} lang="ko">
+        <div className="ak-page-container">
+          <div className="ak-page-top">
+            {headerNode}
+            {navNode}
+          </div>
+
+          <div>
+            <button
+              type="button"
+              className="ak-btn ak-btn--secondary"
+              onClick={() => navigate('schedule', '/')}
+            >
+              ← 전체 자격증 일정표로 돌아가기
+            </button>
+          </div>
+
+          <section className="cs-hero-card">
+            <span className="cs-hero-kicker">
+              {detailItem.tierLabel} · {detailItem.agency}
+            </span>
+            <strong className="cs-hero-value">{detailItem.name} 시험일정 · 합격률</strong>
+            <span className="cs-hero-sub">
+              응시료: 필기 {formatWithCommas(detailItem.writtenFeeKrw)}원
+              {detailItem.practicalFeeKrw > 0
+                ? ` · 실기 ${formatWithCommas(detailItem.practicalFeeKrw)}원`
+                : ' (필기 단일 검정)'}{' '}
+              | 평균 합격률: 필기 {detailItem.writtenPassRatePct}%
+              {detailItem.practicalPassRatePct > 0
+                ? ` · 실기 ${detailItem.practicalPassRatePct}%`
+                : ''}
+            </span>
+          </section>
+
+          <ShareResultBar
+            title={`${detailItem.name} 시험일정 · 원서접수 안내`}
+            summaryText={`[국가자격증 알리미] ${detailItem.name} — ${detailItem.rounds[0]?.roundLabel} 필기원서 ${detailItem.rounds[0]?.writtenApplyStart}`}
+            shareUrl={`${origin}/cert/${detailItem.slug}`}
+          />
+
+          <section className="cs-section-card">
+            <h2 className="cs-section-title">회차별 필기 · 실기 원서접수 및 시험일정</h2>
+            <ResponsiveDataTable
+              caption={`${detailItem.name} 정기·상시 검정 시행 일정표`}
+              rows={detailItem.rounds}
+              getRowKey={(r) => r.roundLabel}
+              primaryTitle={(r) => r.roundLabel}
+              primaryValue={(r) => `필기접수 ${r.writtenApplyStart}`}
+              columns={[
+                { key: 'round', header: '회차 구분', render: (r) => r.roundLabel },
+                {
+                  key: 'wApply',
+                  header: '필기 원서접수',
+                  render: (r) => `${r.writtenApplyStart} ~ ${r.writtenApplyEnd}`,
+                },
+                { key: 'wExam', header: '필기 시험일', render: (r) => r.writtenExamDate },
+                { key: 'pExam', header: '실기 시험일', render: (r) => r.practicalExamDate },
+                {
+                  key: 'pass',
+                  header: '최종 발표일',
+                  align: 'end',
+                  render: (r) => r.finalPassDate,
+                },
+              ]}
+            />
+          </section>
+
+          <section className="cs-section-card">
+            <h2 className="cs-section-title">응시자격 기준 및 시험장 접수 실전 팁</h2>
+            <p className="cs-hero-sub">
+              <strong>응시자격:</strong> {detailItem.eligibilitySummary}
+            </p>
+            <p className="cs-hero-sub">{detailItem.tipSummary}</p>
+            <div className="cs-chip-row">
+              <a
+                href={detailItem.officialUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ak-btn ak-btn--primary"
+              >
+                공식 원서접수 페이지 바로가기 →
+              </a>
+              <button
+                type="button"
+                className="ak-btn ak-btn--secondary"
+                onClick={() => navigate('check', '/check')}
+              >
+                내 기사·산업기사 응시자격 계산하기
+              </button>
+            </div>
+          </section>
+
+          <div className="ak-page-bottom">{footerNode}</div>
+        </div>
+      </AppKitThemeProvider>
+    );
+  }
+
+  if (route.mode === 'check') {
+    const controlsCheck = (
+      <div className="cs-form-stack">
+        <ChoiceCardGroup
+          ariaLabel="최종 학력 및 전공 계열 선택"
+          value={education}
+          onChange={setEducation}
+          options={[
+            {
+              value: 'univ4_unrelated',
+              label: '4년제 대학 비관련학과 졸업(예정)',
+              description: '인문·상경·예체능 등 비이공계 4년제 학사',
+            },
+            {
+              value: 'univ4_related',
+              label: '4년제 대학 관련학과 졸업(예정)',
+              description: '공학·안전·건축·전기 등 동일직무 관련 학사',
+            },
+            {
+              value: 'college2_related',
+              label: '2년제 전문대 관련학과 졸업(예정)',
+              description: '산업기사 즉시 응시 · 기사는 실무 2년 필요',
+            },
+            {
+              value: 'college3_related',
+              label: '3년제 전문대 관련학과 졸업(예정)',
+              description: '산업기사 즉시 응시 · 기사는 실무 1년 필요',
+            },
+            {
+              value: 'college2_unrelated',
+              label: '전문대 비관련학과 졸업',
+              description: '경력 또는 학점은행제(41/106학점) 합산',
+            },
+            {
+              value: 'highschool',
+              label: '고등학교 졸업 이하 (순수 경력·학점은행)',
+              description: '산업기사 실무 2년(41학점) · 기사 실무 4년(106학점)',
+            },
+          ]}
+        />
+        <MoneyInput
+          label="동일·유사 분야 실무경력 개월수"
+          unitSuffix="개월"
+          showKoreanWords={false}
+          value={workMonths}
+          onChange={setWorkMonths}
+          helpText="4대보험 가입 증명 또는 경력증명서 발급이 가능한 개월수를 입력해 주세요."
+          presets={[
+            { label: '+12개월(1년)', delta: 12 },
+            { label: '+24개월(2년)', delta: 24 },
+          ]}
+        />
+        <MoneyInput
+          label="학점은행제 보유(예정) 학점"
+          unitSuffix="학점"
+          showKoreanWords={false}
+          value={creditPoints}
+          onChange={setCreditPoints}
+          helpText="산업기사 41학점 · 기사 106학점(4년제 대졸 타전공 48학점) 기준이에요."
+          presets={[
+            { label: '+41학점(산기)', delta: 41 },
+            { label: '+48학점(타전공)', delta: 48 },
+          ]}
+        />
+      </div>
+    );
+
+    const heroCheck = (
+      <>
+        <section className="cs-hero-card" aria-live="polite">
+          <span className="cs-hero-kicker">국가기술자격법 시행령 기준 응시 가능 판정</span>
+          <strong className="cs-hero-value">
+            기사 {eligResult.canTakeEngineer ? '응시 가능' : '보완 필요'} · 산업기사{' '}
+            {eligResult.canTakeIndEngineer ? '응시 가능' : '보완 필요'}
+          </strong>
+          <span className="cs-hero-sub">{eligResult.engineerShortfallNote}</span>
+        </section>
+        <ShareResultBar
+          title="기사 · 산업기사 응시자격 자가진단 결과"
+          summaryText={`[국가자격증 알리미] 경력 ${workMonths}개월 · 학점은행 ${creditPoints}학점 → 기사 ${eligResult.canTakeEngineer ? '가능' : '보완 필요'} / 산업기사 ${eligResult.canTakeIndEngineer ? '가능' : '보완 필요'}`}
+          shareUrl={buildShareableUrl(`${origin}/check`, {
+            edu: education,
+            months: workMonths,
+            credits: creditPoints,
+          })}
+        />
+      </>
+    );
+
+    const detailCheck = (
+      <StepBreakdown
+        steps={eligResult.steps}
+        sources={[
+          {
+            label: '국가기술자격법 시행령 제12조의2 및 [별표 4의2] 응시자격 기준',
+            url: 'https://www.law.go.kr/법령/국가기술자격법시행령',
+            effectiveNote: '큐넷 마이페이지 응시자격 자가진단 사전 확인 필수',
+          },
+        ]}
+        excludedNote="관련학과 인정 여부와 세부 직무경력 인정 범위는 졸업대학 학과코드 및 경력증명서 담당업무 기재 내용에 따라 한국산업인력공단 서류심사에서 최종 확정돼요."
+      />
+    );
+
+    return (
+      <AppKitThemeProvider brand={CERT_BRAND} mode={themeMode} lang="ko">
+        <ResponsiveSplitShell
+          header={headerNode}
+          nav={navNode}
+          controls={controlsCheck}
+          heroResult={heroCheck}
+          inlineAd={
+            <DualAdSlot
+              adSenseClient={adSenseClient}
+              adSenseSlot={adSenseSlot}
+              placement="result-inline"
+            />
+          }
+          detail={detailCheck}
+          footer={footerNode}
+        />
+      </AppKitThemeProvider>
+    );
+  }
+
+  // Default Route: Schedule & D-Day Radar
+  const topUrgent = filteredCerts[0] ?? enrichedCerts[0]!;
+
+  const controlsSchedule = (
+    <div className="cs-form-stack">
+      <div>
+        <label htmlFor="cert-search" className="cs-search-label">
+          자격증 이름 · 약어 빠른 검색
+        </label>
+        <input
+          id="cert-search"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="예: 전기기사, 산안기, 정처기, 지게차, 컴활, 한국사"
+          className="cs-search-input"
+        />
+      </div>
+
+      <div>
+        <span className="cs-search-label">원탭 인기 종목</span>
+        <div className="cs-chip-row">
+          {POPULAR_CHIPS.map((kw) => (
+            <button
+              key={kw}
+              type="button"
+              className={
+                query === kw
+                  ? 'cs-preset-chip cs-preset-chip--active'
+                  : 'cs-preset-chip'
+              }
+              onClick={() => setQuery((prev) => (prev === kw ? '' : kw))}
+            >
+              {kw}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <ChoiceCardGroup
+        ariaLabel="자격 등급 분류 선택"
+        value={tierFilter}
+        onChange={setTierFilter}
+        options={[
+          {
+            value: 'all',
+            label: `전체 주요 국가자격 (${NATIONAL_CERTS.length}종)`,
+            description: '원서접수 임박순 · 상시검정 한눈에 비교',
+          },
+          {
+            value: 'saved',
+            label: `내 관심 자격증 보관함 (${savedSlugs.length}건)`,
+            description: '이 기기에 저장해 둔 내 시험 일정만 모아보기',
+          },
+          {
+            value: 'engineer',
+            label: '기사 · 산업기사 (큐넷·데이터)',
+            description: '전기기사·산안기·정처기·소방·위험물·빅분기',
+          },
+          {
+            value: 'technician',
+            label: '기능사 · 상시검정 (지게차·전기·조리)',
+            description: '응시자격 제한 없이 단기 취득 가능한 실무 기능사',
+          },
+          {
+            value: 'office',
+            label: '컴활 · 한국사 · 전산세무 · SQLD',
+            description: '취업·공기업·공무원 가산점 필수 사무·데이터 자격',
+          },
+          {
+            value: 'professional',
+            label: '국가전문자격 (공인중개사·주택관리사·사복1급)',
+            description: '연 1회 정기 접수 놓치면 안 되는 전문자격',
+          },
+        ]}
+      />
+    </div>
+  );
+
+  const heroSchedule = (
+    <section className="cs-hero-card" aria-live="polite">
+      <span className="cs-hero-kicker">
+        접수 최우선 체크 · {topUrgent.upcoming.roundLabel}
+      </span>
+      <strong className="cs-hero-value">
+        {topUrgent.cert.name} ({topUrgent.ddayLabel})
+      </strong>
+      <span className="cs-hero-sub">
+        필기 원서접수: {topUrgent.upcoming.writtenApplyStart} ~{' '}
+        {topUrgent.upcoming.writtenApplyEnd} · 시험일:{' '}
+        {topUrgent.upcoming.writtenExamDate}
+      </span>
+    </section>
+  );
+
+  const detailSchedule = (
+    <>
+      <section className="cs-section-card">
+        <ResponsiveDataTable
+          caption={`선택 조건 자격증 원서접수 D-Day · 합격률 · 응시료 비교표 (${filteredCerts.length}종)`}
+          rows={filteredCerts}
+          getRowKey={(r) => r.cert.slug}
+          primaryTitle={(r) => r.cert.name}
+          primaryValue={(r) => r.ddayLabel}
+          emptyMessage="일치하는 자격증이 없어요. 검색어를 지우거나 전체 분류를 선택해 보세요."
+          actionHeader="관심 저장"
+          actionLabel={(r) =>
+            savedSlugs.includes(r.cert.slug) ? '저장됨 ✓' : '저장'
+          }
+          isActionActive={(r) => savedSlugs.includes(r.cert.slug)}
+          onAction={(r) => toggleBookmark(r.cert.slug)}
+          columns={[
+            {
+              key: 'name',
+              header: '자격증명 · 구분',
+              render: (r) => `${r.cert.name} (${r.cert.tierLabel})`,
+            },
+            {
+              key: 'apply',
+              header: '다음 원서접수일',
+              render: (r) => r.upcoming.writtenApplyStart,
+            },
+            {
+              key: 'dday',
+              header: '접수 D-Day',
+              align: 'end',
+              render: (r) => r.ddayLabel,
+            },
+            {
+              key: 'pass',
+              header: '필기 합격률',
+              align: 'end',
+              render: (r) => `${r.cert.writtenPassRatePct}%`,
+            },
+            {
+              key: 'fee',
+              header: '필기 응시료',
+              align: 'end',
+              render: (r) => `${formatWithCommas(r.cert.writtenFeeKrw)}원`,
+            },
+          ]}
+        />
+      </section>
+
+      <section className="cs-section-card">
+        <h2 className="cs-section-title">종목별 상세 회차 일정 · 응시자격 바로가기</h2>
+        <ul className="cs-cert-grid">
+          {filteredCerts.map(({ cert, upcoming, ddayLabel }) => (
+            <li key={cert.slug} className="cs-cert-card">
+              <div className="cs-cert-card-top">
+                <button
+                  type="button"
+                  className="cs-cert-link-btn"
+                  onClick={() => navigate('detail', `/cert/${cert.slug}`, cert.slug)}
+                >
+                  {cert.name}
+                </button>
+                <span className="cs-cert-tier">{ddayLabel}</span>
+              </div>
+              <p className="cs-cert-meta">
+                {upcoming.roundLabel} · 접수 {upcoming.writtenApplyStart} · 필기 합격률{' '}
+                {cert.writtenPassRatePct}%
+              </p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+
+  return (
+    <AppKitThemeProvider brand={CERT_BRAND} mode={themeMode} lang="ko">
+      <ResponsiveSplitShell
+        header={headerNode}
+        nav={navNode}
+        controls={controlsSchedule}
+        heroResult={heroSchedule}
+        inlineAd={
+          <DualAdSlot
+            adSenseClient={adSenseClient}
+            adSenseSlot={adSenseSlot}
+            placement="result-inline"
+          />
+        }
+        detail={detailSchedule}
+        footer={footerNode}
+      />
+    </AppKitThemeProvider>
+  );
+}
