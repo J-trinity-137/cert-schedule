@@ -15,7 +15,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(__dirname, '..', 'dist');
 const baseHtml = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
 
-const SITE_ORIGIN = 'https://cert.fruitsbasket.kr';
+const SITE_ORIGIN = 'https://fruitsbasket.kr/cert';
 const SITE_NAME = '국가자격증 시험일정 · 원서접수 알리미';
 const TODAY = new Date().toISOString().slice(0, 10);
 
@@ -44,11 +44,11 @@ const pages = [
       <main style="max-width:46rem;margin:0 auto;padding:24px 20px;line-height:1.65;">
         <h1>국가자격증 시험일정 · 원서접수 D-Day &amp; 합격률 조회</h1>
         <p>큐넷 정기 기사·산업기사·기능사, 대한상공회의소 상시검정(컴활), 한국사능력검정, 데이터자격(SQLD·빅분기), 공인중개사·사회복지사1급 원서접수 일정과 합격률을 한눈에 비교하세요.</p>
-        <p><a href="/check">→ 기사 · 산업기사 응시자격 1분 자가진단 계산기 바로가기</a></p>
+        <p><a href="/cert/check">→ 기사 · 산업기사 응시자격 1분 자가진단 계산기 바로가기</a></p>
         <ul>
           ${NATIONAL_CERTS.map(
             (c) =>
-              `<li><a href="/cert/${c.slug}">${escapeHtmlAttr(c.name)} 시험일정 · 원서접수 · 합격률 (${escapeHtmlAttr(c.tierLabel)})</a></li>`,
+              `<li><a href="/cert/cert/${c.slug}">${escapeHtmlAttr(c.name)} 시험일정 · 원서접수 · 합격률 (${escapeHtmlAttr(c.tierLabel)})</a></li>`,
           ).join('')}
         </ul>
       </main>`,
@@ -98,7 +98,7 @@ const pages = [
       <main style="max-width:46rem;margin:0 auto;padding:24px 20px;line-height:1.65;">
         <h1>국가공인 민간자격 진위 조회 및 국민내일배움카드 국비지원 계산기</h1>
         <p>SQLD, ADsP, 전산세무회계, TAT/FAT, ERP정보관리사, 매경TEST, TESAT, 리눅스마스터, 네트워크관리사 2급 등 주요 국가공인 민간자격과 국비지원 자부담금을 확인하세요.</p>
-        <p><a href="/">← 국가자격증 시험일정 목록</a> · <a href="/check">응시자격 계산기</a></p>
+        <p><a href="/cert/">← 국가자격증 시험일정 목록</a> · <a href="/cert/check">응시자격 계산기</a></p>
       </main>`,
   },
 ];
@@ -122,7 +122,7 @@ for (const cert of NATIONAL_CERTS) {
     ],
     bodyHtml: `
       <main style="max-width:46rem;margin:0 auto;padding:24px 20px;line-height:1.65;">
-        <p><a href="/">← 전체 국가자격증 시험일정 목록</a> · <a href="/check">응시자격 계산기</a></p>
+        <p><a href="/cert/">← 전체 국가자격증 시험일정 목록</a> · <a href="/cert/check">응시자격 계산기</a></p>
         <h1>${escapeHtmlAttr(cert.name)} 시험일정 · 원서접수 · 합격률 안내</h1>
         <p><strong>시행기관:</strong> ${escapeHtmlAttr(cert.agency)} | <strong>구분:</strong> ${escapeHtmlAttr(cert.tierLabel)}</p>
         <p><strong>응시자격:</strong> ${escapeHtmlAttr(cert.eligibilitySummary)}</p>

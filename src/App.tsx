@@ -5,6 +5,9 @@ import {
   readUrlEnumParam,
   readUrlNumberParam,
   type BrandSeed,
+  stripMountBase,
+  navigateMountPath,
+  joinMountPath,
 } from '@trinity/app-kit-core';
 import {
   ActionBar,
@@ -87,7 +90,7 @@ const ELIGIBILITY_RULE_TABLE = [
 
 function parseRoute(): { mode: RouteMode; slug: string | null } {
   if (typeof window === 'undefined') return { mode: 'schedule', slug: null };
-  const p = window.location.pathname.replace(/\/+$/, '');
+  const p = stripMountBase(window.location.pathname, import.meta.env.BASE_URL).replace(/\/+$/, '');
   if (p.startsWith('/cert/')) {
     return { mode: 'detail', slug: p.slice('/cert/'.length) || null };
   }
@@ -183,8 +186,8 @@ export function App() {
 
   const navigate = (nextMode: RouteMode, path: string, slug: string | null = null) => {
     setRoute({ mode: nextMode, slug });
-    if (typeof window !== 'undefined' && window.location.pathname !== path) {
-      window.history.pushState({}, '', path);
+    if (typeof window !== 'undefined') {
+      navigateMountPath(path, import.meta.env.BASE_URL);
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     }
   };
@@ -269,8 +272,8 @@ export function App() {
 
   const origin =
     typeof window !== 'undefined'
-      ? window.location.origin
-      : 'https://cert.fruitsbasket.kr';
+      ? `${window.location.origin}${(import.meta.env.BASE_URL || '/').replace(/^\./, '').replace(/\/+$/, '')}`
+      : 'https://fruitsbasket.kr/cert';
 
   const seoMeta = useMemo(() => {
     if (route.mode === 'detail') {
@@ -354,7 +357,7 @@ export function App() {
   }, [route.mode, detailItem]);
 
   useDocumentSeo({
-    siteOrigin: 'https://cert.fruitsbasket.kr',
+    siteOrigin: 'https://fruitsbasket.kr/cert',
     route: seoMeta.route,
     title: seoMeta.title,
     description: seoMeta.description,
@@ -599,7 +602,7 @@ export function App() {
                   {relatedCerts.map((rc) => (
                     <li key={rc.slug}>
                       <a
-                        href={`/cert/${rc.slug}`}
+                        href={joinMountPath(`/cert/${rc.slug}`, import.meta.env.BASE_URL)}
                         className="cs-related-link"
                         onClick={(e) => {
                           if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
