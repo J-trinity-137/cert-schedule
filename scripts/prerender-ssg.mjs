@@ -142,21 +142,22 @@ for (const cert of NATIONAL_CERTS) {
 }
 
 for (const p of pages) {
+  const cleanDesc = p.description.replaceAll("'", '');
   const html = injectSeoIntoHtmlTemplate(baseHtml, {
     siteOrigin: SITE_ORIGIN,
     siteName: SITE_NAME,
     route: p.route,
     title: p.title,
-    description: p.description,
+    description: cleanDesc,
     appCategory: 'EducationalApplication',
     faqs: p.faqs,
     bodyHtml: p.bodyHtml,
   });
 
   if (p.route) {
-    const outFile = path.join(distDir, `${p.route}.html`);
-    fs.mkdirSync(path.dirname(outFile), { recursive: true });
-    fs.writeFileSync(outFile, html, 'utf8');
+    const outDir = path.join(distDir, p.route);
+    fs.mkdirSync(outDir, { recursive: true });
+    fs.writeFileSync(path.join(outDir, 'index.html'), html, 'utf8');
   } else {
     fs.writeFileSync(path.join(distDir, 'index.html'), html, 'utf8');
   }

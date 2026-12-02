@@ -7,6 +7,7 @@ import {
   type BrandSeed,
 } from '@trinity/app-kit-core';
 import {
+  ActionBar,
   AppKitThemeProvider,
   BusinessLegalFooter,
   DualAdSlot,
@@ -364,10 +365,7 @@ export function App() {
 
   const headerNode = (
     <header className="cs-header">
-      <EndorsedBrandTitle
-        title="국가자격증 시험일정 · 원서접수 알리미"
-        subtitle="큐넷 기사·산업기사·기능사·컴활·한국사 원서접수 D-Day 및 응시자격 자가진단"
-      />
+      <EndorsedBrandTitle title="국가자격증 시험일정 · 원서접수 알리미" />
     </header>
   );
 
@@ -411,7 +409,7 @@ export function App() {
   const footerNode = (
     <>
       <StatutoryPracticalSection
-        sectionTitle="국가기술자격법 · 내일배움카드 고시 원문 · 경력증명서 요청 문안 · 서류심사 함정"
+        sectionTitle="응시자격 서류 · 내일배움카드 주의사항"
         printTitle="국가기술자격 시험일정 · 응시자격 점검 명세서"
         printSummaryItems={[
           {
@@ -455,6 +453,12 @@ export function App() {
   );
 
   if (route.mode === 'detail') {
+    const nextRound = detailItem.rounds[0];
+    const isSavedCert = savedSlugs.includes(detailItem.slug);
+    const relatedCerts = NATIONAL_CERTS.filter(
+      (c) => c.tier === detailItem.tier && c.slug !== detailItem.slug,
+    ).slice(0, 4);
+
     return (
       <AppKitThemeProvider brand={CERT_BRAND} mode="light" lang="ko">
         <div className="ak-page-container">
@@ -463,104 +467,169 @@ export function App() {
             {navNode}
           </div>
 
-          <div>
-            <button
-              type="button"
-              className="ak-btn ak-btn--secondary"
-              onClick={() => navigate('schedule', '/')}
-            >
-              ← 전체 자격증 일정표로 돌아가기
-            </button>
-          </div>
-
-          <section className="ak-hero-compact">
-            <div className="ak-hero-compact-copy">
-              <span className="ak-hero-compact-kicker">
-                {detailItem.tierLabel} · {detailItem.agency}
-              </span>
-              <strong className="ak-hero-compact-value">
-                {detailItem.name} 시험일정 · 합격률
-              </strong>
-              <span className="ak-hero-compact-sub">
-                응시료: 필기 {formatWithCommas(detailItem.writtenFeeKrw)}원
-                {detailItem.practicalFeeKrw > 0
-                  ? ` · 실기 ${formatWithCommas(detailItem.practicalFeeKrw)}원`
-                  : ' (필기 단일 검정)'}{' '}
-                | 평균 합격률: 필기 {detailItem.writtenPassRatePct}%
-                {detailItem.practicalPassRatePct > 0
-                  ? ` · 실기 ${detailItem.practicalPassRatePct}%`
-                  : ''}
-              </span>
-            </div>
-            <ShareResultBar
-              compact
-              title={`${detailItem.name} 시험일정 · 원서접수 안내`}
-              summaryText={`[국가자격증 알리미] ${detailItem.name} — ${detailItem.rounds[0]?.roundLabel} 필기원서 ${detailItem.rounds[0]?.writtenApplyStart}`}
-              shareUrl={`${origin}/cert/${detailItem.slug}`}
-            />
-          </section>
-
-          <section className="cs-section-card">
-            <ResponsiveDataTable
-              caption={`${detailItem.name} 정기·상시 검정 시행 일정표`}
-              rows={detailItem.rounds}
-              getRowKey={(r) => r.roundLabel}
-              primaryTitle={(r) => r.roundLabel}
-              primaryValue={(r) => `접수 ${r.writtenApplyStart}`}
-              columns={[
-                {
-                  key: 'round',
-                  header: '회차 구분',
-                  render: (r) => r.roundLabel,
-                  subRender: (r) =>
-                    `필기접수 ${r.writtenApplyStart} ~ ${r.writtenApplyEnd}`,
-                },
-                {
-                  key: 'wExam',
-                  header: '필기 시험일',
-                  render: (r) => r.writtenExamDate,
-                },
-                {
-                  key: 'pExam',
-                  header: '실기 시험일',
-                  render: (r) => r.practicalExamDate,
-                },
-                {
-                  key: 'pass',
-                  header: '최종 발표일',
-                  align: 'end',
-                  render: (r) => r.finalPassDate,
-                },
-              ]}
-            />
-          </section>
-
-          <section className="cs-section-card">
-            <h2 className="cs-section-title">응시자격 기준 및 시험장 접수 실전 팁</h2>
-            <p className="cs-hero-sub">
-              <strong>응시자격:</strong> {detailItem.eligibilitySummary}
-            </p>
-            <p className="cs-hero-sub">{detailItem.tipSummary}</p>
-            <div className="cs-chip-row">
-              <a
-                href={detailItem.officialUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ak-btn ak-btn--primary"
-              >
-                공식 원서접수 페이지 바로가기 →
-              </a>
+          <article className="cs-detail-wrap">
+            <div className="cs-detail-topbar">
               <button
                 type="button"
-                className="ak-btn ak-btn--secondary"
-                onClick={() => navigate('check', '/check')}
+                className="cs-back-btn"
+                onClick={() => navigate('schedule', '/')}
               >
-                내 기사·산업기사 응시자격 계산하기
+                ← 전체 자격증 일정 목록
               </button>
+              <ShareResultBar
+                compact
+                title={`${detailItem.name} 시험일정 · 원서접수 안내`}
+                summaryText={`[국가자격증 알리미] ${detailItem.name} | ${nextRound?.roundLabel ?? ''} 필기원서 ${nextRound?.writtenApplyStart ?? ''}`}
+                shareUrl={`${origin}/cert/${detailItem.slug}`}
+              />
             </div>
-          </section>
+
+            <header className="cs-detail-head">
+              <div className="cs-tag-row">
+                <span className="cs-tag">{detailItem.tierLabel}</span>
+                <span className="cs-tag">{detailItem.agency}</span>
+                <span className="cs-tag cs-tag--strong">
+                  필기 합격률 {detailItem.writtenPassRatePct}%
+                </span>
+              </div>
+              <h1 className="cs-detail-title">{detailItem.name}</h1>
+            </header>
+
+            <section className="cs-summary-grid" aria-label="핵심 검정 요강">
+              <div className="cs-summary-cell">
+                <span className="cs-summary-label">다음 회차 원서접수</span>
+                <strong className="cs-summary-val">
+                  {nextRound
+                    ? `${nextRound.writtenApplyStart} ~ ${nextRound.writtenApplyEnd}`
+                    : '연중 공고 확인'}
+                </strong>
+                <span className="cs-summary-sub">
+                  {nextRound
+                    ? `${nextRound.roundLabel} · 필기시험 ${nextRound.writtenExamDate}`
+                    : detailItem.agency}
+                </span>
+              </div>
+              <div className="cs-summary-cell">
+                <span className="cs-summary-label">필기 · 실기 응시료</span>
+                <strong className="cs-summary-val">
+                  필기 {formatWithCommas(detailItem.writtenFeeKrw)}원
+                  {detailItem.practicalFeeKrw > 0
+                    ? ` · 실기 ${formatWithCommas(detailItem.practicalFeeKrw)}원`
+                    : ''}
+                </strong>
+                <span className="cs-summary-sub">
+                  {detailItem.practicalFeeKrw > 0
+                    ? `합계 ${formatWithCommas(detailItem.writtenFeeKrw + detailItem.practicalFeeKrw)}원`
+                    : '필기 단일 검정 종목'}
+                </span>
+              </div>
+              <div className="cs-summary-cell">
+                <span className="cs-summary-label">평균 합격률</span>
+                <strong className="cs-summary-val">
+                  필기 {detailItem.writtenPassRatePct}%
+                  {detailItem.practicalPassRatePct > 0
+                    ? ` · 실기 ${detailItem.practicalPassRatePct}%`
+                    : ''}
+                </strong>
+                <span className="cs-summary-sub">최근 정기·상시 검정 통계 기준</span>
+              </div>
+              <div className="cs-summary-cell">
+                <span className="cs-summary-label">시행 · 접수 기관</span>
+                <strong className="cs-summary-val">{detailItem.agency}</strong>
+                <span className="cs-summary-sub">접수 첫날 오전 10:00 고사장 선착순 배정</span>
+              </div>
+            </section>
+
+            <section className="cs-section-card">
+              <ResponsiveDataTable
+                caption={`${detailItem.name} 정기·상시 검정 시행 일정표`}
+                rows={detailItem.rounds}
+                getRowKey={(r) => r.roundLabel}
+                primaryTitle={(r) => r.roundLabel}
+                primaryValue={(r) => `접수 ${r.writtenApplyStart}`}
+                columns={[
+                  {
+                    key: 'round',
+                    header: '회차 구분',
+                    render: (r) => r.roundLabel,
+                    subRender: (r) =>
+                      `필기접수 ${r.writtenApplyStart} ~ ${r.writtenApplyEnd}`,
+                  },
+                  {
+                    key: 'wExam',
+                    header: '필기 시험일',
+                    render: (r) => r.writtenExamDate,
+                  },
+                  {
+                    key: 'pExam',
+                    header: '실기 시험일',
+                    render: (r) => r.practicalExamDate,
+                  },
+                  {
+                    key: 'pass',
+                    header: '최종 발표일',
+                    align: 'end',
+                    render: (r) => r.finalPassDate,
+                  },
+                ]}
+              />
+            </section>
+
+            <section className="cs-section-card">
+              <h2 className="cs-section-title">응시자격 요건 · 원서접수 체크포인트</h2>
+              <p className="cs-hero-sub">
+                <strong>응시자격:</strong> {detailItem.eligibilitySummary}
+              </p>
+              <p className="cs-hero-sub">{detailItem.tipSummary}</p>
+              <div className="cs-chip-row">
+                <button
+                  type="button"
+                  className="ak-btn ak-btn--secondary"
+                  onClick={() => navigate('check', '/check')}
+                >
+                  내 기사 · 산업기사 응시자격 1분 계산하기 →
+                </button>
+              </div>
+            </section>
+
+            {relatedCerts.length > 0 ? (
+              <section className="cs-section-card">
+                <h2 className="cs-section-title">같은 등급 주요 국가자격증</h2>
+                <ul className="cs-related-list">
+                  {relatedCerts.map((rc) => (
+                    <li key={rc.slug}>
+                      <a
+                        href={`/cert/${rc.slug}`}
+                        className="cs-related-link"
+                        onClick={(e) => {
+                          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                            return;
+                          }
+                          e.preventDefault();
+                          navigate('detail', `/cert/${rc.slug}`, rc.slug);
+                        }}
+                      >
+                        <span className="cs-related-title">{rc.name}</span>
+                        <span className="cs-related-meta">
+                          {rc.agency} · 필기 합격률 {rc.writtenPassRatePct}%
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </article>
 
           <div className="ak-page-bottom">{footerNode}</div>
+          <ActionBar
+            secondaryLabel={isSavedCert ? '저장됨 해제' : '관심 자격증 저장'}
+            onSecondary={() => toggleBookmark(detailItem.slug)}
+            primaryLabel={`${detailItem.agency} 공식 원서접수 바로가기 ↗`}
+            onPrimary={() => {
+              window.open(detailItem.officialUrl, '_blank', 'noopener,noreferrer');
+            }}
+          />
         </div>
       </AppKitThemeProvider>
     );
@@ -990,74 +1059,50 @@ export function App() {
   );
 
   const detailSchedule = (
-    <>
-      <section className="cs-section-card">
-        <ResponsiveDataTable
-          caption={`선택 조건 자격증 원서접수 D-Day · 합격률 비교표 (${filteredCerts.length}종)`}
-          rows={filteredCerts}
-          getRowKey={(r) => r.cert.slug}
-          primaryTitle={(r) => r.cert.name}
-          primaryValue={(r) => r.ddayLabel}
-          emptyMessage="일치하는 자격증이 없어요. 검색어를 지우거나 전체 분류를 선택해 보세요."
-          actionHeader="관심"
-          actionLabel={(r) =>
-            savedSlugs.includes(r.cert.slug) ? '저장됨' : '저장'
-          }
-          isActionActive={(r) => savedSlugs.includes(r.cert.slug)}
-          onAction={(r) => toggleBookmark(r.cert.slug)}
-          columns={[
-            {
-              key: 'name',
-              header: '자격증명',
-              render: (r) => r.cert.name,
-              subRender: (r) =>
-                `${r.cert.tierLabel} · 필기 ${formatWithCommas(r.cert.writtenFeeKrw)}원`,
-            },
-            {
-              key: 'apply',
-              header: '원서접수 시작',
-              render: (r) => r.upcoming.writtenApplyStart,
-            },
-            {
-              key: 'dday',
-              header: '접수 D-Day',
-              align: 'end',
-              render: (r) => r.ddayLabel,
-            },
-            {
-              key: 'pass',
-              header: '필기 합격률',
-              align: 'end',
-              render: (r) => `${r.cert.writtenPassRatePct}%`,
-            },
-          ]}
-        />
-      </section>
-
-      <section className="cs-section-card">
-        <h2 className="cs-section-title">종목별 상세 회차 일정 · 응시자격 바로가기</h2>
-        <ul className="cs-cert-grid">
-          {filteredCerts.map(({ cert, upcoming, ddayLabel }) => (
-            <li key={cert.slug} className="cs-cert-card">
-              <div className="cs-cert-card-top">
-                <button
-                  type="button"
-                  className="cs-cert-link-btn"
-                  onClick={() => navigate('detail', `/cert/${cert.slug}`, cert.slug)}
-                >
-                  {cert.name}
-                </button>
-                <span className="cs-cert-tier">{ddayLabel}</span>
-              </div>
-              <p className="cs-cert-meta">
-                {upcoming.roundLabel} · 접수 {upcoming.writtenApplyStart} · 필기 합격률{' '}
-                {cert.writtenPassRatePct}%
-              </p>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </>
+    <section className="cs-section-card">
+      <ResponsiveDataTable
+        caption={`선택 조건 자격증 원서접수 D-Day · 합격률 비교표 (${filteredCerts.length}종)`}
+        rows={filteredCerts}
+        getRowKey={(r) => r.cert.slug}
+        getRowHref={(r) => `/cert/${r.cert.slug}`}
+        onSelectRow={(r) => navigate('detail', `/cert/${r.cert.slug}`, r.cert.slug)}
+        primaryTitle={(r) => r.cert.name}
+        primaryValue={(r) => r.ddayLabel}
+        emptyMessage="일치하는 자격증이 없어요. 검색어를 지우거나 전체 분류를 선택해 보세요."
+        actionHeader="관심"
+        actionLabel={(r) =>
+          savedSlugs.includes(r.cert.slug) ? '저장됨' : '저장'
+        }
+        isActionActive={(r) => savedSlugs.includes(r.cert.slug)}
+        onAction={(r) => toggleBookmark(r.cert.slug)}
+        columns={[
+          {
+            key: 'name',
+            header: '자격증명',
+            render: (r) => r.cert.name,
+            subRender: (r) =>
+              `${r.cert.tierLabel} · 필기 ${formatWithCommas(r.cert.writtenFeeKrw)}원`,
+          },
+          {
+            key: 'apply',
+            header: '원서접수 시작',
+            render: (r) => r.upcoming.writtenApplyStart,
+          },
+          {
+            key: 'dday',
+            header: '접수 D-Day',
+            align: 'end',
+            render: (r) => r.ddayLabel,
+          },
+          {
+            key: 'pass',
+            header: '필기 합격률',
+            align: 'end',
+            render: (r) => `${r.cert.writtenPassRatePct}%`,
+          },
+        ]}
+      />
+    </section>
   );
 
   return (
